@@ -63,6 +63,11 @@ const methodLabel = (method?: string) => {
   return method ? method.replaceAll("_", " ") : "Payment";
 };
 
+const GATEWAYS = {
+  billplz: "/pay/billplz",
+  stripe: "/pay/stripe", // TODO: confirm this matches the backend route.
+} as const;
+
 const formatDate = (value?: string) => {
   if (!value) return "—";
   const date = new Date(value.length === 10 ? `${value}T00:00:00` : value);
@@ -86,7 +91,7 @@ export default function InvoiceDetail() {
   const [proof, setProof] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  const [paying, setPaying] = useState(false);
+  const [paying, setPaying] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
   const pickImage = async () => {
@@ -123,13 +128,18 @@ export default function InvoiceDetail() {
     }
   };
 
-  const payWithBillplz = async () => {
-    setPaying(true);
+  const payOnline = async (gateway: keyof typeof GATEWAYS) => {
+    setPaying(gateway);
     try {
-      const res = await api<any>(`/invoices/${id}/pay/billplz`, {
+      const res = await api<any>(`/invoices/${id}${GATEWAYS[gateway]}`, {
         method: "POST",
       });
-      const url = res.payment_url ?? res.data?.payment_url;
+      const url =
+        res.payment_url ??
+        res.checkout_url ??
+        res.url ??
+        res.data?.payment_url ??
+        res.data?.url;
       if (!url) throw new Error("No payment URL returned");
 
       await WebBrowser.openAuthSessionAsync(
@@ -140,7 +150,7 @@ export default function InvoiceDetail() {
     } catch (e) {
       Alert.alert("Payment", e instanceof ApiError ? e.message : String(e));
     } finally {
-      setPaying(false);
+      setPaying(null);
     }
   };
 
@@ -335,27 +345,43 @@ export default function InvoiceDetail() {
         <View style={styles.onlinePaymentCard}>
           <Text style={styles.sectionTitle}>Pay online</Text>
           <Text style={styles.uploadHint}>
-            Continue securely with Billplz. You can return here to check the
+            Choose a secure payment provider. You can return here to check the
             payment status.
           </Text>
-          <Pressable
-            onPress={payWithBillplz}
-            disabled={paying}
-            style={({ pressed }) => [
-              styles.submitButton,
-              pressed && styles.pressed,
-              paying && styles.disabled,
-            ]}
-          >
-            {paying ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <Text style={styles.submitText}>Pay online with Billplz</Text>
-            )}
-          </Pressable>
+          <View style={styles.gatewayButtons}>
+            <Pressable
+              onPress={() => void payOnline("billplz")}
+              disabled={!!paying}
+              style={({ pressed }) => [
+                styles.submitButton,
+                pressed && styles.pressed,
+                !!paying && styles.disabled,
+              ]}
+            >
+              {paying === "billplz" ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <Text style={styles.submitText}>Pay with Billplz</Text>
+              )}
+            </Pressable>
+            <Pressable
+              onPress={() => void payOnline("stripe")}
+              disabled={!!paying}
+              style={({ pressed }) => [
+                styles.stripeButton,
+                pressed && styles.pressed,
+                !!paying && styles.disabled,
+              ]}
+            >
+              {paying === "stripe" ? (
+                <ActivityIndicator color="#4f46e5" />
+              ) : (
+                <Text style={styles.stripeText}>Pay with card (Stripe)</Text>
+              )}
+            </Pressable>
+          </View>
         </View>
       )}
-      {/* TODO: Add the Stripe button next. */}
     </ScrollView>
   );
 }
@@ -527,6 +553,7 @@ const styles = StyleSheet.create({
     padding: 17,
     marginTop: 13,
   },
+  gatewayButtons: { gap: 9 },
   uploadHint: {
     color: "#778397",
     fontSize: 12,
@@ -598,6 +625,16 @@ const styles = StyleSheet.create({
     marginTop: 15,
   },
   submitText: { color: "#fff", fontSize: 14, fontWeight: "600" },
+  stripeButton: {
+    minHeight: 47,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#fff",
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#d8dcf8",
+  },
+  stripeText: { color: "#4f46e5", fontSize: 14, fontWeight: "600" },
   disabled: { opacity: 0.5 },
   pressed: { opacity: 0.75 },
 });
