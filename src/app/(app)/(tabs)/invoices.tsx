@@ -1,16 +1,17 @@
 import { usePolling } from "@/hooks/usePolling";
 import { api } from "@/lib/api";
 import type { Invoice, Paginated } from "@/lib/types";
+import { useRouter } from "expo-router";
 import { useState } from "react";
 import {
-    ActivityIndicator,
-    FlatList,
-    Pressable,
-    RefreshControl,
-    ScrollView,
-    StyleSheet,
-    Text,
-    View,
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
 } from "react-native";
 
 const FILTERS = [
@@ -42,6 +43,7 @@ const displayDate = (value: string) => {
 };
 
 export default function Invoices() {
+  const router = useRouter();
   const [status, setStatus] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   const { data, error, loading, refresh } = usePolling(
@@ -143,7 +145,16 @@ export default function Invoices() {
           label: item.status,
         };
         return (
-          <View style={styles.card}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() =>
+              router.push({
+                pathname: "/invoices/[id]",
+                params: { id: String(item.id) },
+              })
+            }
+            style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+          >
             <View style={styles.cardTop}>
               <View style={styles.periodWrap}>
                 <Text style={styles.period}>{item.period}</Text>
@@ -164,8 +175,9 @@ export default function Invoices() {
               <Text style={styles.dueLabel}>
                 Due {displayDate(item.due_date)}
               </Text>
+              <Text style={styles.openHint}>View details ›</Text>
             </View>
-          </View>
+          </Pressable>
         );
       }}
     />
@@ -239,6 +251,7 @@ const styles = StyleSheet.create({
     padding: 16,
     marginBottom: 10,
   },
+  pressed: { opacity: 0.76 },
   cardTop: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -268,6 +281,7 @@ const styles = StyleSheet.create({
     marginTop: 13,
   },
   dueLabel: { color: "#718096", fontSize: 12 },
+  openHint: { color: "#4f46e5", fontSize: 11, fontWeight: "600" },
   emptyCard: {
     alignItems: "center",
     paddingVertical: 30,
