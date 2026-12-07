@@ -1,5 +1,5 @@
 import { PollingList } from "@/components/PollingList";
-import { Link } from "expo-router";
+import { useRouter } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 type Complaint = {
@@ -30,6 +30,8 @@ const label = (value?: string) =>
     .replace(/\b\w/g, (letter) => letter.toUpperCase()) || "Open";
 
 export default function Complaints() {
+  const router = useRouter();
+
   return (
     <PollingList<Complaint>
       path="/complaints"
@@ -41,18 +43,17 @@ export default function Complaints() {
               <Text style={styles.eyebrow}>YOUR COMMUNITY</Text>
               <Text style={styles.title}>Complaints</Text>
             </View>
-            <Link href="/complaints" asChild>
-              <Pressable
-                style={({ pressed }) => [
-                  styles.newButton,
-                  pressed && styles.pressed,
-                ]}
-                accessibilityRole="button"
-              >
-                <Text style={styles.plus}>＋</Text>
-                <Text style={styles.newButtonText}>New</Text>
-              </Pressable>
-            </Link>
+            <Pressable
+              onPress={() => router.push("/complaints/new")}
+              style={({ pressed }) => [
+                styles.newButton,
+                pressed && styles.pressed,
+              ]}
+              accessibilityRole="button"
+            >
+              <Text style={styles.plus}>＋</Text>
+              <Text style={styles.newButtonText}>New</Text>
+            </Pressable>
           </View>
           <Text style={styles.subtitle}>
             Report an issue or check on a request you’ve already sent.
@@ -63,42 +64,48 @@ export default function Complaints() {
       renderItem={(complaint) => {
         const tone = statusColor(complaint.status);
         return (
-          <Link href="/complaints" asChild>
-            <Pressable
-              style={({ pressed }) => [styles.card, pressed && styles.pressed]}
-              accessibilityRole="button"
-            >
-              <View style={styles.cardTop}>
-                <Text style={styles.category}>{label(complaint.category)}</Text>
-                <View
-                  style={[styles.badge, { backgroundColor: tone.background }]}
-                >
-                  <Text style={[styles.badgeText, { color: tone.text }]}>
-                    {label(complaint.status)}
-                  </Text>
-                </View>
+          <Pressable
+            key={complaint.id}
+            onPress={() =>
+              router.push({
+                pathname: "/complaints/[id]",
+                params: { id: String(complaint.id) },
+              })
+            }
+            style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+            accessibilityRole="button"
+          >
+            <View style={styles.cardTop}>
+              <Text style={styles.category}>{label(complaint.category)}</Text>
+              <View
+                style={[styles.badge, { backgroundColor: tone.background }]}
+              >
+                <Text style={[styles.badgeText, { color: tone.text }]}>
+                  {label(complaint.status)}
+                </Text>
               </View>
-              <Text style={styles.cardTitle} numberOfLines={2}>
-                {complaint.title || "Untitled complaint"}
+            </View>
+            <Text style={styles.cardTitle} numberOfLines={2}>
+              {complaint.title || "Untitled complaint"}
+            </Text>
+            {!!complaint.description && (
+              <Text style={styles.description} numberOfLines={2}>
+                {complaint.description}
               </Text>
-              {!!complaint.description && (
-                <Text style={styles.description} numberOfLines={2}>
-                  {complaint.description}
-                </Text>
-              )}
-              <View style={styles.cardBottom}>
-                <Text style={styles.date}>
-                  {complaint.created_at
-                    ? new Date(complaint.created_at).toLocaleDateString(
-                        "en-MY",
-                        { day: "numeric", month: "short", year: "numeric" },
-                      )
-                    : "View request"}
-                </Text>
-                <Text style={styles.arrow}>›</Text>
-              </View>
-            </Pressable>
-          </Link>
+            )}
+            <View style={styles.cardBottom}>
+              <Text style={styles.date}>
+                {complaint.created_at
+                  ? new Date(complaint.created_at).toLocaleDateString("en-MY", {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                    })
+                  : "View request"}
+              </Text>
+              <Text style={styles.arrow}>›</Text>
+            </View>
+          </Pressable>
         );
       }}
     />

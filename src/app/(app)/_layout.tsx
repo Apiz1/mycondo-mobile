@@ -9,6 +9,12 @@ export default function AppLayout() {
         animation: "slide_from_right",
         gestureEnabled: true,
       }}
-    />
+    >
+      <Stack.Screen
+        name="complaints/new"
+        options={{ title: "New complaint" }}
+      />
+      <Stack.Screen name="complaints/[id]" options={{ title: "Complaint" }} />
+    </Stack>
   );
 }
