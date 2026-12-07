@@ -133,6 +133,7 @@ export default function InvoiceDetail() {
     try {
       const res = await api<any>(`/invoices/${id}${GATEWAYS[gateway]}`, {
         method: "POST",
+        body: { client: "mobile" },
       });
       const url =
         res.payment_url ??
