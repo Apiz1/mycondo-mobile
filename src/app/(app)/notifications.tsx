@@ -1,24 +1,17 @@
 import { usePolling } from "@/hooks/usePolling";
+import { useUnreadCount } from "@/hooks/useUnreadCount";
 import { api } from "@/lib/api";
+import type { AppNotification, Paginated } from "@/lib/types";
 import { useState } from "react";
 import {
-    ActivityIndicator,
-    FlatList,
-    Pressable,
-    RefreshControl,
-    StyleSheet,
-    Text,
-    View,
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  RefreshControl,
+  StyleSheet,
+  Text,
+  View,
 } from "react-native";
-
-type AppNotification = {
-  id: number;
-  title?: string;
-  body?: string;
-  message?: string;
-  read_at?: string | null;
-  created_at?: string;
-};
 
 const formatDate = (value?: string) => {
   if (!value) return "";
@@ -34,15 +27,15 @@ const formatDate = (value?: string) => {
 
 export default function Notifications() {
   const [refreshing, setRefreshing] = useState(false);
-  const [busyIds, setBusyIds] = useState<number[]>([]);
+  const [busyIds, setBusyIds] = useState<string[]>([]);
   const [markingAll, setMarkingAll] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const { data, error, loading, refresh } = usePolling(
-    () => api<{ data: AppNotification[] }>("/notifications"),
+    () => api<Paginated<AppNotification>>("/notifications"),
     { key: "/notifications" },
   );
+  const { count: unreadCount, refresh: refreshCount } = useUnreadCount();
   const notifications = data?.data ?? [];
-  const unread = notifications.filter((item) => !item.read_at);
 
   async function markRead(item: AppNotification) {
     if (item.read_at || busyIds.includes(item.id)) return;
@@ -50,7 +43,7 @@ export default function Notifications() {
     setBusyIds((ids) => [...ids, item.id]);
     try {
       await api(`/notifications/${item.id}/read`, { method: "PATCH" });
-      await refresh();
+      await Promise.all([refresh(), refreshCount()]);
     } catch {
       setActionError(
         "Could not mark this notification as read. Please try again.",
@@ -61,23 +54,14 @@ export default function Notifications() {
   }
 
   async function markAllRead() {
-    if (unread.length === 0 || markingAll) return;
+    if (unreadCount === 0 || markingAll) return;
     setActionError(null);
     setMarkingAll(true);
-    const results = await Promise.allSettled(
-      unread.map((item) =>
-        api(`/notifications/${item.id}/read`, { method: "PATCH" }),
-      ),
-    );
-    const failed = results.some((result) => result.status === "rejected");
-    if (failed)
-      setActionError(
-        "Some notifications could not be updated. Please try again.",
-      );
     try {
-      await refresh();
+      await api("/notifications/read-all", { method: "POST" });
+      await Promise.all([refresh(), refreshCount()]);
     } catch {
-      setActionError("Could not refresh notifications. Please try again.");
+      setActionError("Could not mark all as read. Please try again.");
     } finally {
       setMarkingAll(false);
     }
@@ -129,12 +113,10 @@ export default function Notifications() {
             <View style={styles.headingCopy}>
               <Text style={styles.title}>Notifications</Text>
               <Text style={styles.subtitle}>
-                {unread.length
-                  ? `${unread.length} unread`
-                  : "You’re all caught up"}
+                {unreadCount ? `${unreadCount} unread` : "You’re all caught up"}
               </Text>
             </View>
-            {unread.length > 0 && (
+            {unreadCount > 0 && (
               <Pressable
                 onPress={markAllRead}
                 disabled={markingAll}
@@ -198,8 +180,8 @@ export default function Notifications() {
                   </Text>
                   {busy && <ActivityIndicator size="small" color="#4f46e5" />}
                 </View>
-                {!!(item.body || item.message) && (
-                  <Text style={styles.body}>{item.body || item.message}</Text>
+                {!!item.message && (
+                  <Text style={styles.body}>{item.message}</Text>
                 )}
                 {!!item.created_at && (
                   <Text style={styles.date}>{formatDate(item.created_at)}</Text>
