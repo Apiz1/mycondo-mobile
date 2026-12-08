@@ -1,13 +1,14 @@
 import { useAuth } from "@/auth/AuthProvider";
+import { useUnreadCount } from "@/hooks/useUnreadCount";
 import { Link } from "expo-router";
 import {
-    Alert,
-    Pressable,
-    SafeAreaView,
-    ScrollView,
-    StyleSheet,
-    Text,
-    View,
+  Alert,
+  Pressable,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
 } from "react-native";
 
 const MENU_ITEMS = [
@@ -33,6 +34,7 @@ const MENU_ITEMS = [
 
 export default function More() {
   const { logout } = useAuth();
+  const { count: unreadCount } = useUnreadCount();
 
   function confirmLogout() {
     Alert.alert("Log out?", "Are you sure you want to log out of MyCondo?", [
@@ -60,6 +62,11 @@ export default function More() {
             <Link key={item.href} href={item.href} asChild>
               <Pressable
                 accessibilityRole="button"
+                accessibilityLabel={
+                  item.href === "/notifications"
+                    ? `Notifications, ${unreadCount} unread`
+                    : item.title
+                }
                 style={({ pressed }) => [
                   styles.menuItem,
                   index < MENU_ITEMS.length - 1 && styles.menuItemBorder,
@@ -73,9 +80,18 @@ export default function More() {
                   <Text style={styles.itemTitle}>{item.title}</Text>
                   <Text style={styles.itemDetail}>{item.detail}</Text>
                 </View>
-                <Text style={styles.chevron} accessibilityElementsHidden>
-                  ›
-                </Text>
+                <View style={styles.trailing}>
+                  {item.href === "/notifications" && unreadCount > 0 && (
+                    <View style={styles.badge}>
+                      <Text style={styles.badgeText}>
+                        {unreadCount > 99 ? "99+" : unreadCount}
+                      </Text>
+                    </View>
+                  )}
+                  <Text style={styles.chevron} accessibilityElementsHidden>
+                    ›
+                  </Text>
+                </View>
               </Pressable>
             </Link>
           ))}
@@ -184,6 +200,22 @@ const styles = StyleSheet.create({
   menuText: { flex: 1, gap: 4 },
   itemTitle: { color: "#1e293b", fontSize: 15, fontWeight: "600" },
   itemDetail: { color: "#8490a1", fontSize: 12 },
+  trailing: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginLeft: 8,
+  },
+  badge: {
+    minWidth: 21,
+    height: 21,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 11,
+    paddingHorizontal: 6,
+    backgroundColor: "#e34850",
+  },
+  badgeText: { color: "#fff", fontSize: 10, lineHeight: 13, fontWeight: "700" },
   chevron: { color: "#a0aaba", fontSize: 24, lineHeight: 27, marginLeft: 10 },
   accountSection: { marginTop: 28 },
   logoutButton: {

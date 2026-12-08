@@ -1,3 +1,4 @@
+import { useUnreadCount } from "@/hooks/useUnreadCount";
 import { Tabs } from "expo-router";
 import { Text } from "react-native";
 
@@ -10,6 +11,7 @@ const TAB_ICONS: Record<string, string> = {
 };
 
 export default function TabsLayout() {
+  const { count: unreadCount } = useUnreadCount();
   return (
     <Tabs
       screenOptions={({ route }) => ({
@@ -46,7 +48,13 @@ export default function TabsLayout() {
       <Tabs.Screen name="invoices" options={{ title: "Invoices" }} />
       <Tabs.Screen name="bookings" options={{ title: "Bookings" }} />
       <Tabs.Screen name="complaints" options={{ title: "Complaints" }} />
-      <Tabs.Screen name="more" options={{ title: "More" }} />
+      <Tabs.Screen
+        name="more"
+        options={{
+          title: "More",
+          tabBarBadge: unreadCount > 0 ? unreadCount : undefined,
+        }}
+      />
     </Tabs>
   );
 }
