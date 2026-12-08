@@ -2,17 +2,17 @@ import { usePolling } from "@/hooks/usePolling";
 import { ApiError, api } from "@/lib/api";
 import { useState } from "react";
 import {
-    ActivityIndicator,
-    Alert,
-    FlatList,
-    KeyboardAvoidingView,
-    Platform,
-    Pressable,
-    RefreshControl,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  RefreshControl,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from "react-native";
 
 type Visitor = {
@@ -294,15 +294,25 @@ export default function Visitors() {
                   <Text style={styles.metaValue}>{item.vehicle_plate}</Text>
                 </View>
               )}
-              {item.status === "pending" && !item.expired && !!item.code && (
-                <View style={styles.codeBox}>
-                  <View>
-                    <Text style={styles.codeLabel}>ENTRY CODE</Text>
-                    <Text style={styles.code}>{item.code}</Text>
+              {(item.status === "checked_in" ||
+                (item.status === "pending" && !item.expired)) &&
+                !!item.code && (
+                  <View style={styles.codeBox}>
+                    <View>
+                      <Text style={styles.codeLabel}>
+                        {item.status === "checked_in"
+                          ? "CHECK-OUT CODE"
+                          : "ENTRY CODE"}
+                      </Text>
+                      <Text style={styles.code}>{item.code}</Text>
+                    </View>
+                    <Text style={styles.codeHint}>
+                      {item.status === "checked_in"
+                        ? "Needed when leaving"
+                        : "Share with your guest"}
+                    </Text>
                   </View>
-                  <Text style={styles.codeHint}>Share with your guest</Text>
-                </View>
-              )}
+                )}
               {item.checked_in_at && (
                 <Text style={styles.visitTime}>
                   Checked in{" "}
