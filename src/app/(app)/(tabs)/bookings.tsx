@@ -1,14 +1,16 @@
 import { PollingList } from "@/components/PollingList";
-import { StyleSheet, Text, View } from "react-native";
-
-type Booking = {
-  id: number;
-  status?: string;
-  start_at?: string;
-  end_at?: string;
-  purpose?: string | null;
-  facility?: { name?: string } | null;
-};
+import { ApiError, api } from "@/lib/api";
+import type { Booking } from "@/lib/types";
+import { useRouter } from "expo-router";
+import { useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 
 const formatDateTime = (value?: string) => {
   if (!value) return "Time not available";
@@ -45,6 +47,42 @@ const statusStyle = (status?: string) => {
 };
 
 export default function Bookings() {
+  const router = useRouter();
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  function confirmCancel(booking: Booking, refresh: () => Promise<void>) {
+    Alert.alert(
+      "Cancel booking?",
+      `Cancel your booking for ${booking.facility?.name ?? "this facility"}?`,
+      [
+        { text: "Keep booking", style: "cancel" },
+        {
+          text: "Cancel booking",
+          style: "destructive",
+          onPress: () => void cancel(booking, refresh),
+        },
+      ],
+    );
+  }
+
+  async function cancel(booking: Booking, refresh: () => Promise<void>) {
+    setBusyId(booking.id);
+    setError(null);
+    try {
+      await api(`/bookings/${booking.id}/cancel`, { method: "POST" });
+      await refresh();
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "Could not cancel this booking.",
+      );
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   return (
     <PollingList<Booking>
       path="/bookings"
@@ -56,17 +94,39 @@ export default function Bookings() {
           <Text style={styles.subtitle}>
             Your upcoming reservations and booking history.
           </Text>
+          <Pressable
+            onPress={() => router.push("/bookings/new")}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.newButton,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={styles.newButtonPlus}>＋</Text>
+            <Text style={styles.newButtonText}>New booking</Text>
+          </Pressable>
+          {!!error && (
+            <Text accessibilityRole="alert" style={styles.errorText}>
+              {error}
+            </Text>
+          )}
           <Text style={styles.listLabel}>YOUR BOOKINGS</Text>
         </View>
       }
-      renderItem={(booking) => {
+      renderItem={(booking, refresh) => {
         const status = statusStyle(booking.status);
+        const canCancel =
+          (booking.status === "pending" || booking.status === "approved") &&
+          new Date(booking.start_at) > new Date();
         return (
           <View key={booking.id} style={styles.card}>
             <View style={styles.cardTop}>
-              <Text style={styles.facility} numberOfLines={1}>
-                {booking.facility?.name || "Facility booking"}
-              </Text>
+              <View style={styles.facilityCopy}>
+                <Text style={styles.facility} numberOfLines={1}>
+                  {booking.facility?.name || "Facility booking"}
+                </Text>
+                <Text style={styles.bookingNumber}>Booking #{booking.id}</Text>
+              </View>
               <View
                 style={[styles.badge, { backgroundColor: status.background }]}
               >
@@ -75,6 +135,7 @@ export default function Bookings() {
                 </Text>
               </View>
             </View>
+
             <View style={styles.dateBox}>
               <View style={styles.dateMarker} />
               <View style={styles.dateCopy}>
@@ -88,13 +149,38 @@ export default function Bookings() {
                 )}
               </View>
             </View>
+
             {!!booking.purpose && (
-              <View style={styles.purposeBox}>
-                <Text style={styles.purposeLabel}>PURPOSE</Text>
-                <Text style={styles.purpose} numberOfLines={2}>
+              <View style={styles.infoBox}>
+                <Text style={styles.infoLabel}>PURPOSE</Text>
+                <Text style={styles.infoText} numberOfLines={2}>
                   {booking.purpose}
                 </Text>
               </View>
+            )}
+            {booking.status === "rejected" && !!booking.review_note && (
+              <View style={styles.reviewBox}>
+                <Text style={styles.infoLabel}>REASON</Text>
+                <Text style={styles.infoText}>{booking.review_note}</Text>
+              </View>
+            )}
+            {canCancel && (
+              <Pressable
+                onPress={() => confirmCancel(booking, refresh)}
+                disabled={busyId === booking.id}
+                accessibilityRole="button"
+                style={({ pressed }) => [
+                  styles.cancelButton,
+                  pressed && styles.pressed,
+                  busyId === booking.id && styles.disabled,
+                ]}
+              >
+                {busyId === booking.id ? (
+                  <ActivityIndicator size="small" color="#b42318" />
+                ) : (
+                  <Text style={styles.cancelText}>Cancel booking</Text>
+                )}
+              </Pressable>
             )}
           </View>
         );
@@ -120,6 +206,27 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
   },
   subtitle: { color: "#69768a", fontSize: 14, lineHeight: 20, marginTop: 9 },
+  newButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    minHeight: 42,
+    gap: 5,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    backgroundColor: "#4f46e5",
+    marginTop: 17,
+  },
+  newButtonPlus: { color: "#fff", fontSize: 17, lineHeight: 20 },
+  newButtonText: { color: "#fff", fontSize: 13, fontWeight: "600" },
+  errorText: {
+    color: "#b42318",
+    backgroundColor: "#fff0ef",
+    borderRadius: 9,
+    padding: 10,
+    fontSize: 12,
+    marginTop: 12,
+  },
   listLabel: {
     color: "#778397",
     fontSize: 10,
@@ -142,7 +249,9 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: 10,
   },
-  facility: { flex: 1, color: "#1e293b", fontSize: 16, fontWeight: "600" },
+  facilityCopy: { flex: 1 },
+  facility: { color: "#1e293b", fontSize: 16, fontWeight: "600" },
+  bookingNumber: { color: "#97a1b0", fontSize: 10, marginTop: 3 },
   badge: { borderRadius: 20, paddingHorizontal: 9, paddingVertical: 5 },
   badgeText: { fontSize: 10, fontWeight: "700" },
   dateBox: { flexDirection: "row", alignItems: "flex-start", marginTop: 15 },
@@ -157,17 +266,37 @@ const styles = StyleSheet.create({
   dateCopy: { flex: 1 },
   date: { color: "#344054", fontSize: 13, lineHeight: 19, fontWeight: "500" },
   timeRange: { color: "#7a8798", fontSize: 12, marginTop: 3 },
-  purposeBox: {
+  infoBox: {
     borderTopWidth: 1,
     borderTopColor: "#edf0f4",
     marginTop: 14,
     paddingTop: 11,
   },
-  purposeLabel: {
+  reviewBox: {
+    borderTopWidth: 1,
+    borderTopColor: "#f4dfdd",
+    marginTop: 12,
+    paddingTop: 11,
+  },
+  infoLabel: {
     color: "#8a95a5",
     fontSize: 9,
     fontWeight: "700",
     letterSpacing: 1,
   },
-  purpose: { color: "#667388", fontSize: 12, lineHeight: 18, marginTop: 4 },
+  infoText: { color: "#667388", fontSize: 12, lineHeight: 18, marginTop: 4 },
+  cancelButton: {
+    alignSelf: "flex-start",
+    minHeight: 35,
+    justifyContent: "center",
+    paddingHorizontal: 11,
+    borderRadius: 9,
+    borderWidth: 1,
+    borderColor: "#f1d8d6",
+    backgroundColor: "#fff8f7",
+    marginTop: 13,
+  },
+  cancelText: { color: "#b42318", fontSize: 12, fontWeight: "600" },
+  pressed: { opacity: 0.76 },
+  disabled: { opacity: 0.6 },
 });

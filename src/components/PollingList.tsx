@@ -2,19 +2,19 @@ import { usePolling } from "@/hooks/usePolling";
 import { api } from "@/lib/api";
 import { ReactElement, useState } from "react";
 import {
-    ActivityIndicator,
-    FlatList,
-    RefreshControl,
-    StyleProp,
-    StyleSheet,
-    Text,
-    View,
-    ViewStyle,
+  ActivityIndicator,
+  FlatList,
+  RefreshControl,
+  StyleProp,
+  StyleSheet,
+  Text,
+  View,
+  ViewStyle,
 } from "react-native";
 
 type Props<T = { id: number }> = {
   path: string;
-  renderItem?: (item: T) => ReactElement;
+  renderItem?: (item: T, refresh: () => Promise<void>) => ReactElement;
   empty?: string;
   ListHeaderComponent?: ReactElement | null;
   contentContainerStyle?: StyleProp<ViewStyle>;
@@ -79,7 +79,7 @@ export function PollingList<T extends { id: number }>({
       }
       renderItem={({ item }) =>
         renderItem ? (
-          renderItem(item)
+          renderItem(item, refresh)
         ) : (
           <View style={styles.defaultCard}>
             <Text style={styles.defaultText}>{JSON.stringify(item)}</Text>

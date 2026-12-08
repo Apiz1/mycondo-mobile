@@ -15,6 +15,7 @@ export default function AppLayout() {
         options={{ title: "New complaint" }}
       />
       <Stack.Screen name="complaints/[id]" options={{ title: "Complaint" }} />
+      <Stack.Screen name="bookings/new" options={{ title: "New booking" }} />
     </Stack>
   );
 }
