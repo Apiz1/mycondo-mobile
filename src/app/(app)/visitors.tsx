@@ -9,6 +9,7 @@ import {
   Platform,
   Pressable,
   RefreshControl,
+  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -114,6 +115,17 @@ export default function Visitors() {
       );
     } finally {
       setBusyId(null);
+    }
+  }
+
+  async function shareCode(visitor: Visitor) {
+    if (!visitor.code) return;
+    try {
+      await Share.share({
+        message: `Your MyCondo visitor pass for ${visitor.visit_date}.\nEntry code: ${visitor.code}\nShow this code to the guard at the gate.`,
+      });
+    } catch {
+      // sharing isn't available, or the sheet was closed
     }
   }
 
@@ -313,6 +325,19 @@ export default function Visitors() {
                     </Text>
                   </View>
                 )}
+              {item.status === "pending" && !item.expired && !!item.code && (
+                <Pressable
+                  onPress={() => void shareCode(item)}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [
+                    styles.shareButton,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  {/* TODO: design */}
+                  <Text style={styles.shareText}>Share code</Text>
+                </Pressable>
+              )}
               {item.checked_in_at && (
                 <Text style={styles.visitTime}>
                   Checked in{" "}
@@ -526,4 +551,15 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   emptyTitle: { color: "#263247", fontSize: 15, fontWeight: "700" },
+
+  shareButton: {
+    alignSelf: "flex-start",
+    minHeight: 34,
+    justifyContent: "center",
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    backgroundColor: "#f0f2ff",
+    marginTop: 12,
+  },
+  shareText: { color: "#4f46e5", fontSize: 12, fontWeight: "600" },
 });
