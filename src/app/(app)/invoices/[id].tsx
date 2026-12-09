@@ -1,5 +1,6 @@
 import { usePolling } from "@/hooks/usePolling";
 import { api, ApiError } from "@/lib/api";
+import { File } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
 import * as Linking from "expo-linking";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -108,11 +109,7 @@ export default function InvoiceDetail() {
     setFormError(null);
     try {
       const form = new FormData();
-      form.append("proof", {
-        uri: proof.uri,
-        name: proof.fileName ?? "proof.jpg",
-        type: proof.mimeType ?? "image/jpeg",
-      } as any);
+      form.append("proof", new File(proof.uri) as any);
       if (note.trim()) form.append("note", note.trim());
       await api(`/invoices/${id}/payments`, { method: "POST", form });
       setProof(null);
