@@ -15,6 +15,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import QRCode from "react-native-qrcode-svg";
 
 type Visitor = {
   id: number;
@@ -43,6 +44,7 @@ const statusTone = (status: string, expired?: boolean) => {
 };
 
 export default function Visitors() {
+  const [qrId, setQrId] = useState<number | null>(null);
   const [name, setName] = useState("");
   const [plate, setPlate] = useState("");
   const [visitDate, setVisitDate] = useState(today());
@@ -338,6 +340,32 @@ export default function Visitors() {
                   <Text style={styles.shareText}>Share code</Text>
                 </Pressable>
               )}
+              {(item.status === "checked_in" ||
+                (item.status === "pending" && !item.expired)) &&
+                !!item.code && (
+                  <>
+                    <Pressable
+                      onPress={() => setQrId(qrId === item.id ? null : item.id)}
+                      accessibilityRole="button"
+                      style={({ pressed }) => [
+                        styles.shareButton,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      {/* TODO: design */}
+                      <Text style={styles.shareText}>
+                        {qrId === item.id ? "Hide QR code" : "Show QR code"}
+                      </Text>
+                    </Pressable>
+                    {qrId === item.id && (
+                      <View style={styles.qrBox}>
+                        {/* TODO: design */}
+                        <QRCode value={item.code} size={170} />
+                      </View>
+                    )}
+                  </>
+                )}
+
               {item.checked_in_at && (
                 <Text style={styles.visitTime}>
                   Checked in{" "}
@@ -562,4 +590,12 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   shareText: { color: "#4f46e5", fontSize: 12, fontWeight: "600" },
+
+  qrBox: {
+    alignSelf: "center",
+    padding: 14,
+    backgroundColor: "#fff",
+    borderRadius: 12,
+    marginTop: 12,
+  },
 });
