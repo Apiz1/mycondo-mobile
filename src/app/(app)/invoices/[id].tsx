@@ -48,6 +48,8 @@ const statusTone = (status?: string) => {
         background: "#fff5df",
         color: "#946200",
       };
+    case "cancelled":
+      return { label: "Cancelled", background: "#eef1f5", color: "#596579" };
     default:
       return {
         label: status ? status.replaceAll("_", " ") : "Unpaid",
@@ -93,6 +95,7 @@ export default function InvoiceDetail() {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [paying, setPaying] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   const pickImage = async () => {
@@ -152,6 +155,36 @@ export default function InvoiceDetail() {
     }
   };
 
+  const cancelPayment = (payment: Payment) => {
+    Alert.alert(
+      "Cancel this payment?",
+      "Your online payment will be cancelled and you can choose another way to pay.",
+      [
+        { text: "Keep it", style: "cancel" },
+        {
+          text: "Cancel payment",
+          style: "destructive",
+          onPress: async () => {
+            setCancelling(true);
+            try {
+              await api(`/payments/${payment.id}/cancel`, { method: "POST" });
+            } catch (e) {
+              Alert.alert(
+                "Payment",
+                e instanceof ApiError
+                  ? e.message
+                  : "Could not cancel the payment.",
+              );
+            } finally {
+              await refresh();
+              setCancelling(false);
+            }
+          },
+        },
+      ],
+    );
+  };
+
   if (loading && !data)
     return (
       <View style={styles.center}>
@@ -171,6 +204,14 @@ export default function InvoiceDetail() {
   if (!invoice) return null;
   const tone = statusTone(invoice.status);
   const payments = invoice.payments ?? [];
+
+  const pendingOnline = payments.find(
+    (p) =>
+      p.status === "pending" &&
+      (p.method === "billplz" || p.method === "stripe"),
+  );
+  const pendingGateway =
+    pendingOnline?.method === "stripe" ? "stripe" : "billplz";
 
   return (
     <ScrollView
@@ -346,38 +387,81 @@ export default function InvoiceDetail() {
             Choose a secure payment provider. You can return here to check the
             payment status.
           </Text>
-          <View style={styles.gatewayButtons}>
-            <Pressable
-              onPress={() => void payOnline("billplz")}
-              disabled={!!paying}
-              style={({ pressed }) => [
-                styles.submitButton,
-                pressed && styles.pressed,
-                !!paying && styles.disabled,
-              ]}
-            >
-              {paying === "billplz" ? (
-                <ActivityIndicator color="#fff" />
-              ) : (
-                <Text style={styles.submitText}>Pay with Billplz</Text>
-              )}
-            </Pressable>
-            <Pressable
-              onPress={() => void payOnline("stripe")}
-              disabled={!!paying}
-              style={({ pressed }) => [
-                styles.stripeButton,
-                pressed && styles.pressed,
-                !!paying && styles.disabled,
-              ]}
-            >
-              {paying === "stripe" ? (
-                <ActivityIndicator color="#4f46e5" />
-              ) : (
-                <Text style={styles.stripeText}>Pay with card (Stripe)</Text>
-              )}
-            </Pressable>
-          </View>
+          {pendingOnline ? (
+            <View style={styles.gatewayButtons}>
+              {/* TODO: design */}
+              <Text style={styles.uploadHint}>
+                Your {pendingGateway === "stripe" ? "Stripe" : "Billplz"}{" "}
+                payment has been started. Finish it, or cancel it to choose
+                another way to pay.
+              </Text>
+              <Pressable
+                onPress={() => void payOnline(pendingGateway)}
+                disabled={!!paying || cancelling}
+                style={({ pressed }) => [
+                  styles.submitButton,
+                  pressed && styles.pressed,
+                  (!!paying || cancelling) && styles.disabled,
+                ]}
+              >
+                {paying === pendingGateway ? (
+                  <ActivityIndicator color="#fff" />
+                ) : (
+                  <Text style={styles.submitText}>Continue to payment</Text>
+                )}
+              </Pressable>
+              <Pressable
+                onPress={() => cancelPayment(pendingOnline)}
+                disabled={!!paying || cancelling}
+                style={({ pressed }) => [
+                  styles.stripeButton,
+                  pressed && styles.pressed,
+                  (!!paying || cancelling) && styles.disabled,
+                ]}
+              >
+                {cancelling ? (
+                  <ActivityIndicator color="#4f46e5" />
+                ) : (
+                  <Text style={styles.stripeText}>
+                    Cancel and choose another method
+                  </Text>
+                )}
+              </Pressable>
+            </View>
+          ) : (
+            <View style={styles.gatewayButtons}>
+              <Pressable
+                onPress={() => void payOnline("billplz")}
+                disabled={!!paying}
+                style={({ pressed }) => [
+                  styles.submitButton,
+                  pressed && styles.pressed,
+                  !!paying && styles.disabled,
+                ]}
+              >
+                {paying === "billplz" ? (
+                  <ActivityIndicator color="#fff" />
+                ) : (
+                  <Text style={styles.submitText}>Pay with Billplz</Text>
+                )}
+              </Pressable>
+              <Pressable
+                onPress={() => void payOnline("stripe")}
+                disabled={!!paying}
+                style={({ pressed }) => [
+                  styles.stripeButton,
+                  pressed && styles.pressed,
+                  !!paying && styles.disabled,
+                ]}
+              >
+                {paying === "stripe" ? (
+                  <ActivityIndicator color="#4f46e5" />
+                ) : (
+                  <Text style={styles.stripeText}>Pay with card (Stripe)</Text>
+                )}
+              </Pressable>
+            </View>
+          )}
         </View>
       )}
     </ScrollView>
