@@ -45,7 +45,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (saved) {
         setToken(saved);
         try {
-          setUser((await api<{ data: User }>("/me")).data);
+          const me = (await api<{ data: User }>("/me")).data;
+          if (me.role === "resident") setUser(me);
+          else await clear();
         } catch (e) {
           if (e instanceof ApiError && e.status === 401) await clear(); // offline: keep the token
         }
@@ -59,6 +61,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       method: "POST",
       body: { email, password },
     });
+    if (res.user.role !== "resident") {
+      setToken(res.token);
+      try {
+        await api("/logout", { method: "POST" });
+      } catch {}
+      setToken(null);
+      throw new Error(
+        "This app is for residents only. Staff, please use the web app.",
+      );
+    }
     await SecureStore.setItemAsync(KEY, res.token);
     setToken(res.token);
     setUser(res.user);
