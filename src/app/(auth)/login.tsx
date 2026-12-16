@@ -3,16 +3,16 @@ import { ApiError } from "@/lib/api";
 import { StatusBar } from "expo-status-bar";
 import { useState } from "react";
 import {
-    ActivityIndicator,
-    KeyboardAvoidingView,
-    Platform,
-    Pressable,
-    SafeAreaView,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from "react-native";
 
 export default function Login() {
@@ -38,6 +38,11 @@ export default function Login() {
         else if (e.status === 429)
           setError("Too many attempts. Wait a minute and try again.");
         else setError(e.message);
+      } else if (
+        e instanceof Error &&
+        e.message.startsWith("This app is for residents only")
+      ) {
+        setError(e.message);
       } else {
         setError("Cannot reach the server. Check your connection.");
       }
