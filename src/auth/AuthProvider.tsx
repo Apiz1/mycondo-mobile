@@ -12,6 +12,7 @@ type User = {
   id: number;
   name: string;
   email: string;
+  phone?: string | null;
   role: "resident" | "committee" | "admin" | "security";
 };
 
@@ -20,6 +21,7 @@ type AuthContext = {
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  updateUser: (user: User) => void;
 };
 
 const KEY = "auth_token";
@@ -45,7 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (saved) {
         setToken(saved);
         try {
-          const me = (await api<{ data: User }>("/me")).data;
+          const me = await api<User>("/me");
           if (me.role === "resident") setUser(me);
           else await clear();
         } catch (e) {
@@ -84,7 +86,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <Ctx.Provider value={{ user, loading, login, logout }}>
+    <Ctx.Provider value={{ user, loading, login, logout, updateUser: setUser }}>
       {children}
     </Ctx.Provider>
   );
