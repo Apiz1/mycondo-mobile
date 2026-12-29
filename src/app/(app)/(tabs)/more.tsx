@@ -13,6 +13,12 @@ import {
 
 const MENU_ITEMS = [
   {
+    href: "/profile" as const,
+    title: "Profile",
+    detail: "Your name, email and password",
+    icon: "☺",
+  },
+  {
     href: "/notifications" as const,
     title: "Notifications",
     detail: "Updates about your home",
